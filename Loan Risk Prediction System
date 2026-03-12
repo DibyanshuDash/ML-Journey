@@ -1,0 +1,69 @@
+import numpy as np
+import pandas as pd
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier
+
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+Customers = 500
+
+data = {
+    "income" : np.random.normal(50000,15000,Customers).clip(min=0).astype(int),
+    "credit_Score" : np.random.normal(650,80,Customers).clip(min=0).astype(int),
+    "loan_amount" : np.random.normal(30000,15000,Customers).clip(min=0).astype(int),
+    "Existing_loan" : np.random.normal(20000,17000,Customers).clip(min=0).astype(int),
+
+}
+
+df = pd.DataFrame(data)
+
+features = ["income", "credit_Score", "loan_amount", "Existing_loan"]
+
+scaler = StandardScaler()
+
+df_scaled = df.copy()
+df_scaled[features] = scaler.fit_transform(df[features])
+
+df_scaled["Risk"] = df_scaled["loan_amount"] * 0.4 + df_scaled["Existing_loan"] * 0.3 - df_scaled["income"] * 0.2 - df_scaled["credit_Score"] * 0.3
+
+noise = np.random.normal(0, 0.5, Customers)
+df_scaled["Risk"] += noise
+
+df_scaled["default"] = (df_scaled["Risk"] >0.5 ).astype(int)
+
+print(df_scaled.head())
+print(df_scaled["default"].value_counts())
+
+x = df_scaled[["income", "credit_Score", "loan_amount", "Existing_loan"]]
+y = df_scaled["default"]
+
+x_train, x_test, y_train, y_test = train_test_split(x,y,test_size=0.2,random_state=42)
+
+pipeline= Pipeline([("Model", LogisticRegression())])
+pipeline.fit(x_train, y_train)
+probabilities = pipeline.predict_proba(x_test)[:, 1]
+model = LogisticRegression()
+model = LogisticRegression(class_weight="balanced")
+custom_pred = (probabilities > 0.4).astype(int)
+for t in [0.5, 0.4, 0.35, 0.3]:
+    pred = (probabilities > t).astype(int)
+    print(f"\nThreshold: {t}")
+    print(confusion_matrix(y_test, custom_pred))
+
+print("Accuracy:", accuracy_score(y_test, custom_pred))
+
+cm = confusion_matrix(y_test, custom_pred)
+print("Confusion Matrix:\n", cm)
+
+print("\nClassification Report:\n")
+print(classification_report(y_test, custom_pred))
+
+print(probabilities.min(), probabilities.max())
+print(sorted(probabilities)[:10])
+print(sorted(probabilities)[-10:])
